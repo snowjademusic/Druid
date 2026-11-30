@@ -638,21 +638,49 @@ key_handler:
 
     jmp .continue
 
-.playing_is_0:
+.playing_is_0:                  ; reset the playhead to start from the beginning
     mov [playing], byte 1
     mov [playhead], qword 0
 
-    jmp .continue
+    jmp .check_for_X            ; check if we need to play something in position 0
 
 .playhead_advance:
 
+    movzx rcx, byte [playing]
+    test rcx, rcx               ; check if we're even playing, if no: skip
+    jz .continue
+
     inc qword [playhead]
     mov rcx, [playhead]
-    cmp rcx, qword 32               ; see if we're greater than 32(entire bar size)
-    jl .continue
+    cmp rcx, qword 32           ; see if we're greater than 32(entire bar size)
+
+    jl .check_for_X
 
     mov [playhead], qword 0
 
+
+.check_for_X:
+    mov rcx, KICK_STATE
+    add rcx, [playhead]
+    xor edi, edi
+
+.channel_loop:
+    inc rdi
+    movzx rdx, byte [rcx]
+    cmp rdx, byte "X"
+    ; TODO: loop through others if no X until all channels were looked through
+    jnz .next_channel
+
+    push rcx
+    call play_sound     ; if we reach this, rdi has the correct channel sound
+    pop rcx
+
+.next_channel:
+    add rcx, 32
+    cmp rdi, NUM_CHANNELS
+    jnz .channel_loop
+
+    xor eax, eax
     jmp .continue
 
 .enter_key:
@@ -755,7 +783,7 @@ key_handler:
 
 .continue:
 
-    call key_debug
+    ;call key_debug
     
     ret
 
