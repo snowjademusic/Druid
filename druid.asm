@@ -27,6 +27,8 @@ section .rodata
     ENTER_KEY equ 0xd
     KEYBOARD_INTERRUPT equ 0x03
 
+    CTRL_D equ 4
+
     SPACE_BAR_KEY equ 32
 
     UP_ARROW_KEY equ 65
@@ -177,38 +179,40 @@ section .rodata
     clap_str db "clap.wav", 0
     hat_str db "hat.wav", 0
     perc_str db "perc.wav", 0
+    snare_str db "snare.wav", 0
 
     kick_argv dq sound_command, kick_str, 0
     clap_argv dq sound_command, clap_str, 0
     hat_argv  dq sound_command, hat_str, 0
     perc_argv dq sound_command, perc_str, 0
+    snare_argv dq sound_command, snare_str, 0
 
 section .data
 
     playing db 0
 
-    BPM dq 125
+    DNB_MODE db 0
+
+    ms_per_step db 60
 
     playhead dq 0
 
-    KICK_STATE times 4 db "X       "
+    KICK_STATE  db "X                    X          "
     KICK_STATE_LEN equ $ - KICK_STATE
     
     SNARE_STATE times 2 db "        X       "
     SNARE_STATE_LEN equ $ - SNARE_STATE
 
-    HAT_STATE times 4 db "    X   "
+    HAT_STATE times 2 db "X               "
     HAT_STATE_LEN equ $ - HAT_STATE
 
-    PERCUSSION_STATE db "                      X   X     "
+    PERCUSSION_STATE db "             X                  "
     PERCUSSION_STATE_LEN equ $ - PERCUSSION_STATE
 
     NUM_CHANNELS equ 4
 
     Sequencer_cursor dq 0
     MAX_SEQUENCER_CURSOR equ NUM_CHANNELS * 32
-
-    PLAYHEAD dq 0
 
     POLLIN equ 0x0001
     ;   struct pollfd {
@@ -582,6 +586,9 @@ key_handler:
 
     cmp rax, KEYBOARD_INTERRUPT
     jz tear_down
+    
+    cmp rax, CTRL_D
+    jz .dnb_mode_toggle
 
     cmp rax, ENTER_KEY
     jz .enter_key
@@ -701,15 +708,26 @@ key_handler:
     mov [rcx], byte " "
     jmp .continue
 
+.dnb_mode_toggle:
+
+    cmp byte [DNB_MODE], 0
+    jnz .return_to_house
+
+    mov [DNB_MODE], byte 1
+    mov [ms_per_step], byte 43
+    jmp .continue
+
+.return_to_house:
+    mov [DNB_MODE], byte 0
+    mov [ms_per_step], byte 65
+    jmp .continue
+
 .up_arrow:
 
     mov rcx, [Sequencer_cursor]
     sub rcx, 32
-    mov [Sequencer_cursor], rcx
-    jge .continue
-
-    xor rdx, rdx
-    mov [Sequencer_cursor], rdx
+    jl .continue
+    mov [Sequencer_cursor], rcx 
 
     jmp .continue
 
@@ -721,7 +739,7 @@ key_handler:
     cmp rcx, MAX_SEQUENCER_CURSOR
     jl .continue
 
-    mov [Sequencer_cursor], qword MAX_SEQUENCER_CURSOR - 1
+    sub [Sequencer_cursor], 32
 
     jmp .continue
 
@@ -783,7 +801,7 @@ key_handler:
 
 .continue:
 
-    ;call key_debug
+    ; call key_debug
     
     ret
 
@@ -974,8 +992,15 @@ play_sound:
     jmp .continue_play_sound
 
 .play_snare:
+    cmp byte [DNB_MODE], 0
+    jnz .dnb_mode
+
     mov rsi, clap_argv
-    jmp .continue_play_sound   
+    jmp .continue_play_sound  
+
+.dnb_mode: 
+    mov rsi, snare_argv
+    jmp .continue_play_sound
 
 .play_hat:
     mov rsi, hat_argv
