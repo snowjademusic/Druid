@@ -48,6 +48,7 @@ If the program crashes and leaves the terminal in a strange state (no echo, no l
 | Space | Start or stop playback (starts from step 0) |
 | `k` `c` `h` `v` | Preview kick, clap, hat, percussion |
 | Ctrl-C | Quit (restores the terminal) |
+| Ctrl-D | Drum and Bass mode (faster playback and switches clap to snare sound) |
 
 The grid has 4 tracks (kick, snare/clap, hat, percussion) of 32 steps, shown in groups of 8.
 
